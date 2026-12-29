@@ -204,9 +204,9 @@ export default VueParent.extend({
       },
       issueUuid: undefined,
       mapState: {
-        lat: 46.97,
-        lon: 2.75,
-        zoom: 16,
+        lat: 4.65,
+        lon: -74.09,
+        zoom: 12,
       },
       editor: null,
       doc: null,

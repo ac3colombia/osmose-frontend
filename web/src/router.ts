@@ -40,6 +40,7 @@ Vue.use(VueRouter)
 export const router = new VueRouter({
   mode: 'history',
   routes: [
+    { path: '/', redirect: '/es/' },
     { path: '/:lang/', component: Index },
     { path: '/:lang/contact', component: Contact },
     { path: '/:lang/copyright', component: Copyright },

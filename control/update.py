@@ -23,6 +23,9 @@ async def user(
     code: str = Form(),
     db: Connection = Depends(database.db_rw),
 ) -> Literal["OK"]:
+    # AC3 24-dic-2026: la subida solo se acepta desde la red local (el backend), nunca por el tunel de Cloudflare.
+    if request.headers.get("cf-connecting-ip"):
+        raise HTTPException(status_code=403, detail="FAIL: upload only from local network")
     source_id = await db.fetchval(
         """
 SELECT
