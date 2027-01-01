@@ -13,7 +13,19 @@ function tileSource(url, options?): SourceSpecification {
 
 const osmAttribution =
   '&copy <a href="https://openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+// AC3, 31-dic-2026: mapa base vectorial de AC3 (el mismo estilo de https://mapa.ac3.org.co).
+// El estilo se descarga al abrir el mapa y sus capas se insertan debajo de las de Osmose
+// (ver withAc3Base). Si no carga, el mapa queda con la capa raster de OSM como antes.
+export const AC3_STYLE_URL = 'https://mapa.ac3.org.co/estilo.json'
+export const AC3_BASE = 'AC3 vectorial'
+export const AC3_PREFIX = 'ac3-'
+
 export const mapBases: Record<string, SourceSpecification> = {
+  // AC3 (vectorial): marcador para el selector; las capas reales vienen de AC3_STYLE_URL
+  [AC3_BASE]: {
+    type: 'vector',
+    url: 'https://teselas.ac3.org.co/colombia',
+  },
   // OpenStreetMap
   carto: tileSource('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
     attribution: osmAttribution,
@@ -437,4 +449,37 @@ export const glStyle = {
     },
   ],
   id: 'osmose',
+}
+
+// AC3: mezcla el estilo vectorial de AC3 con el de Osmose. Las capas de AC3 quedan
+// debajo de todo lo de Osmose (superposiciones, mapillary, marcadores, heatmap) y la
+// capa raster «background» queda oculta pero disponible en el selector.
+function prefixImage(value) {
+  return typeof value === 'string' ? 'ac3:' + value : value
+}
+
+export function withAc3Base(style, ac3) {
+  const merged = JSON.parse(JSON.stringify(style))
+  merged.glyphs = ac3.glyphs
+  merged.sprite = [
+    { id: 'default', url: style.sprite },
+    ...(ac3.sprite ? [{ id: 'ac3', url: ac3.sprite }] : []),
+  ]
+  Object.entries(ac3.sources).forEach(([id, source]) => {
+    merged.sources[AC3_PREFIX + id] = source
+  })
+  const ac3Layers = ac3.layers.map((layer) => {
+    const l = JSON.parse(JSON.stringify(layer))
+    l.id = AC3_PREFIX + l.id
+    if (l.source) l.source = AC3_PREFIX + l.source
+    if (l.layout && l.layout['icon-image'])
+      l.layout['icon-image'] = prefixImage(l.layout['icon-image'])
+    if (l.paint && l.paint['fill-pattern'])
+      l.paint['fill-pattern'] = prefixImage(l.paint['fill-pattern'])
+    return l
+  })
+  const index = merged.layers.findIndex((l) => l.id === 'background')
+  merged.layers[index].layout = { visibility: 'none' }
+  merged.layers.splice(index + 1, 0, ...ac3Layers)
+  return merged
 }

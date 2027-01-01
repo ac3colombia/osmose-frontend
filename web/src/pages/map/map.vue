@@ -15,7 +15,14 @@ import {
 import Vue from 'vue'
 
 import ControlLayers from '../../../static/map/ControlLayers'
-import { mapBases, mapOverlay, glStyle } from '../../../static/map/layers'
+import {
+  mapBases,
+  mapOverlay,
+  glStyle,
+  AC3_BASE,
+  AC3_STYLE_URL,
+  withAc3Base,
+} from '../../../static/map/layers'
 
 import '../../../static/map/ControlLayers.css'
 import 'maplibre-gl/dist/maplibre-gl.css'
@@ -50,13 +57,31 @@ export default Vue.extend({
     },
   },
 
-  mounted(): void {
+  async mounted(): Promise<void> {
+    // AC3: base vectorial de AC3; si no carga en 5 s, queda la raster de OSM
+    let style = glStyle
+    let bases = mapBases
+    try {
+      const controller = new AbortController()
+      const timer = setTimeout(() => controller.abort(), 5000)
+      const response = await fetch(AC3_STYLE_URL, {
+        signal: controller.signal,
+      })
+      clearTimeout(timer)
+      style = withAc3Base(glStyle, await response.json())
+    } catch (e) {
+      console.error(`AC3: no cargó el estilo vectorial: ${e}`)
+      bases = Object.fromEntries(
+        Object.entries(mapBases).filter(([k]) => k !== AC3_BASE)
+      )
+    }
+
     // Map
     const map = (this.map = new Map({
       container: 'map',
       center: [this.mapState.lon, this.mapState.lat],
       zoom: this.mapState.zoom,
-      style: glStyle,
+      style: style,
       hash: 'loc',
     }))
     this.$emit('set-map', map)
@@ -125,7 +150,7 @@ export default Vue.extend({
     // )
 
     // Control Layer
-    map.addControl(new ControlLayers(mapBases, mapOverlay), 'top-right')
+    map.addControl(new ControlLayers(bases, mapOverlay), 'top-right')
 
     map.on('load', () => {
       this.updateLayer()

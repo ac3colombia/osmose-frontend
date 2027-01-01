@@ -1,3 +1,4 @@
+import { AC3_BASE, AC3_PREFIX } from './layers'
 import { IControl, Map, SourceSpecification, Style } from 'maplibre-gl'
 
 export default class ControlLayers implements IControl {
@@ -29,9 +30,16 @@ export default class ControlLayers implements IControl {
 
     this._map.once('load', () => {
       const backgroundTile = map.getSource('background').tiles[0]
+      const ac3Visible =
+        !!map.getLayer(AC3_PREFIX + 'background') &&
+        map.getLayoutProperty(AC3_PREFIX + 'background', 'visibility') !==
+          'none'
       let selectors = Object.entries(this._baseLayers)
         .map(([layer, spec]) => {
-          const checked = backgroundTile === spec.tiles[0]
+          const checked =
+            layer === AC3_BASE
+              ? ac3Visible
+              : !ac3Visible && backgroundTile === spec.tiles?.[0]
           return `
         <div>
           <input type="radio" id="maplibregl-ctrl-layers-selector-${layer}" data-layer="${layer}" class="maplibregl-ctrl-layers-selector" name="maplibregl-ctrl-layers-selector-base-layers"${
@@ -83,6 +91,20 @@ export default class ControlLayers implements IControl {
         (input) => input.checked && input.dataset.layer! in this._baseLayers
       )
       .forEach((input) => {
+        const ac3Layers = this._map
+          .getLayersOrder()
+          .filter((id) => id.startsWith(AC3_PREFIX))
+        if (input.dataset.layer === AC3_BASE) {
+          // AC3: base vectorial
+          ac3Layers.forEach((id) =>
+            this._map.setLayoutProperty(id, 'visibility', 'visible')
+          )
+          this._map.setLayoutProperty('background', 'visibility', 'none')
+          return
+        }
+        ac3Layers.forEach((id) =>
+          this._map.setLayoutProperty(id, 'visibility', 'none')
+        )
         const layer = this._baseLayers[input.dataset.layer!]
         const source = this._map.getSource('background')
         if (source.tiles !== layer.tiles) {
@@ -92,6 +114,8 @@ export default class ControlLayers implements IControl {
           source.maxzoom = layer.maxzoom
           source.setTiles(layer.tiles)
           this.layerReadd('background', 'visible')
+        } else {
+          this._map.setLayoutProperty('background', 'visibility', 'visible')
         }
       })
 
